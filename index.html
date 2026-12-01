@@ -386,7 +386,7 @@ function resetForm(){
   $('save').textContent='기록하기';$('cancel').hidden=true;$('formTitle').textContent='식사 기록';$('aiNote').textContent='';
 }
 /* ---------- food search ---------- */
-const DATA='data/foods-20261124.tsv',MAKERS='data/makers-20261124.txt';
+const DATA='foods-20261124.tsv',MAKERS='makers-20261124.txt';
 let DB=null,dbLoad=null,picked=null,amtG=null,sugT=null,sugItems=[];
 function loadDB(){
   if(DB)return Promise.resolve(DB);
