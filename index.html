@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>교대근무 식단 기록</title>
+<meta name="theme-color" content="#3b3fa0">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="교대식단">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 근무표처럼 단정하고 실용적인 개인 기록 도구
+   IDEA: 공장 근무표(로스터)와 출퇴근 타임카드
+   PICTURE: 선택한 근무일의 시간 띠 — 근무 블록 위에 식사 점이 찍힘
+   COLOUR and TYPE: 흰 바탕/깊은 남색 밤, A 주간 호박색, B 오후 산호색, C 야간 남보라; IBM Plex Sans KR
+   LAYOUT: 위에 근무일 카드, 아래 기록 폼과 목록, 넓은 화면에선 두 칸 */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0e1020);--panel:light-dark(#f4f4f7,#181a2e);--line:light-dark(#dcdde4,#2b2e4a);
+--ink:light-dark(#15161c,#eceef6);--mute:light-dark(#5d6070,#a3a7bf);
+--a:#e9a100;--b:#e4573d;--c:light-dark(#3b3fa0,#8b90ff);--o:light-dark(#9a9db0,#6c7090);--acc:light-dark(#3b3fa0,#8b90ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1120px;margin:0 auto;padding:clamp(16px,3vw,36px) max(4vw,14px) 60px}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+h1{font-size:clamp(26px,4vw,36px);line-height:1.05;margin:0;flex:1;text-wrap:balance}
+h2{font-size:19px;margin:0 0 12px}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);cursor:pointer}
+button.pri{background:var(--acc);color:#fff;border-color:transparent;font-weight:700}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,select{min-height:44px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);width:100%}
+label{display:block;font-size:14px;color:var(--mute);margin-bottom:4px}
+.grid{display:grid;gap:20px}
+@media(min-width:900px){.grid{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}}
+.card{background:var(--panel);border-radius:16px;padding:clamp(16px,2.4vw,24px)}
+.hero{border-top:6px solid var(--sc,var(--o))}
+.dayhead{display:flex;align-items:center;gap:8px}
+.dayhead .d{flex:1;font-size:clamp(24px,3.4vw,32px);font-weight:700;line-height:1.1}
+.nav{width:44px;padding:0;font-size:20px}
+.badge{display:inline-block;padding:2px 10px;border-radius:99px;font-size:14px;font-weight:700;color:#fff;background:var(--sc,var(--o));white-space:nowrap}
+.sub{color:var(--mute);font-size:14px;margin:6px 0 14px}
+.tl{position:relative;height:74px;margin:8px 0 4px}
+.tl .rail{position:absolute;left:0;right:0;top:22px;height:22px;border-radius:6px;background:var(--line)}
+.tl .blk{position:absolute;top:22px;height:22px;border-radius:6px;background:var(--sc)}
+.tl .dot{position:absolute;top:16px;width:14px;height:34px;margin-left:-7px;border-radius:7px;background:var(--ink);border:3px solid var(--panel)}
+.tl .now{position:absolute;top:8px;height:46px;width:2px;background:var(--b)}
+.tl .tk{position:absolute;top:50px;font-size:13px;color:var(--mute);transform:translateX(-50%);white-space:nowrap}
+.tl .bl{position:absolute;top:0;font-size:13px;font-weight:700;white-space:nowrap}
+.totals{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center;margin-top:14px}
+.big{font-size:clamp(40px,7vw,56px);font-weight:700;line-height:1}
+.big small{font-size:16px;font-weight:500;color:var(--mute);margin-left:4px}
+.mac{display:grid;gap:6px;font-size:14px}
+.mac div{display:grid;grid-template-columns:2.6em minmax(0,1fr) 4.6em;gap:8px;align-items:center}
+.mac i{display:block;height:10px;border-radius:5px;background:var(--acc)}
+.mac span:last-child{text-align:right;white-space:nowrap}
+.form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.form .w2{grid-column:span 2}.form .w4{grid-column:1/-1}
+@media(max-width:520px){.form .w2{grid-column:1/-1}}
+.preview{font-size:14px;background:var(--bg);border-radius:10px;padding:10px 12px;border-left:4px solid var(--sc,var(--o))}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chk{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mute);min-height:44px}
+.chk input{width:20px;min-height:20px}
+.note{font-size:13px;color:var(--mute);margin:6px 0 0}
+ul.meals{list-style:none;margin:0;padding:0}
+.meals li{display:grid;grid-template-columns:4.4em minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.meals .t{font-weight:700;white-space:nowrap;font-size:15px}.meals .t small{display:block;font-weight:400;color:var(--mute);font-size:13px}
+.meals .n{overflow-wrap:anywhere}.meals .n small{display:block;color:var(--mute);font-size:13px}
+.meals .k{text-align:right;white-space:nowrap;font-weight:700}
+.meals button{min-height:36px;padding:0 10px;font-size:14px;margin-left:4px}
+.empty{color:var(--mute);padding:14px 0}
+.bars{display:grid;gap:6px;font-size:14px}
+.bars div{display:grid;grid-template-columns:5.6em 4.2em minmax(0,1fr) 4.4em;gap:8px;align-items:center}
+.bars i{display:block;height:14px;border-radius:4px;background:var(--sc,var(--o))}
+.bars span:last-child{text-align:right;white-space:nowrap}
+.bars .badge{font-size:12px;padding:1px 8px;justify-self:start}
+.modal{position:fixed;inset:0;background:rgba(10,10,25,.55);display:none;align-items:center;justify-content:center;padding:16px;z-index:5}
+.modal.on{display:flex}
+.modal .card{background:var(--bg);max-width:460px;width:100%;display:grid;gap:12px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 8px 8px 16px;border-radius:12px;display:none;gap:10px;align-items:center;z-index:6}
+.toast.on{display:flex}.toast button{min-height:36px;background:transparent;color:inherit;border-color:currentColor}
+.setup{border:2px dashed var(--acc)}
+@media(prefers-reduced-motion:no-preference){.tl .dot{transition:left .3s}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>교대근무 식단 기록</h1>
+  <button id="openSet" type="button">근무표 설정</button>
+</header>
+
+<div id="setupCard" class="card setup" hidden style="margin-bottom:20px">
+  <h2>먼저 근무표를 맞춰주세요</h2>
+  <p class="sub" style="margin-top:0">오늘이 근무 주기의 어느 날인지만 알려주면, 자정을 넘긴 식사도 알맞은 근무일에 자동으로 들어가요.</p>
+  <button class="pri" type="button" id="setupBtn">근무표 설정하기</button>
+</div>
+
+<div class="grid">
+  <section>
+    <div class="card hero" id="hero">
+      <div class="dayhead">
+        <button class="nav" type="button" id="prev" aria-label="이전 근무일">‹</button>
+        <div class="d" id="dTitle"></div>
+        <button class="nav" type="button" id="next" aria-label="다음 근무일">›</button>
+      </div>
+      <div class="sub" id="dSub"></div>
+      <div class="tl" id="tl" aria-hidden="true"></div>
+      <div class="totals">
+        <div class="big" id="kcal">0<small>kcal</small></div>
+        <div class="mac" id="mac"></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:20px">
+      <h2 id="formTitle">식사 기록</h2>
+      <form id="f" class="form" autocomplete="off">
+        <div class="w4"><label for="fn">음식 이름</label><input id="fn" list="foods" placeholder="예: 편의점 김치볶음밥" required></div>
+        <datalist id="foods"></datalist>
+        <div class="w4"><span class="note" id="aiNote" style="margin:0"></span></div>
+        <div><label for="fk">칼로리 (kcal)</label><input id="fk" type="number" inputmode="decimal" min="0" step="1"></div>
+        <div><label for="fc">탄수화물 (g)</label><input id="fc" type="number" inputmode="decimal" min="0" step="0.1"></div>
+        <div><label for="fp">단백질 (g)</label><input id="fp" type="number" inputmode="decimal" min="0" step="0.1"></div>
+        <div><label for="ff">지방 (g)</label><input id="ff" type="number" inputmode="decimal" min="0" step="0.1"></div>
+        <div class="w2"><label for="ft">먹은 시각</label><input id="ft" type="datetime-local" required></div>
+        <div class="w2"><label class="chk" for="fm"><input id="fm" type="checkbox"> 근무일 직접 지정</label><input id="fd" type="date" hidden></div>
+        <div class="w4 preview" id="pv"></div>
+        <div class="w4 row"><button class="pri" type="submit" id="save">기록하기</button><button type="button" id="cancel" hidden>수정 취소</button></div>
+      </form>
+      <p class="note" id="store"></p>
+    </div>
+  </section>
+
+  <section>
+    <div class="card">
+      <h2>이 근무일의 식사</h2>
+      <ul class="meals" id="list"></ul>
+    </div>
+    <div class="card" style="margin-top:20px">
+      <h2>근무 종류별 하루 평균</h2>
+      <div class="bars" id="avg"></div>
+      <p class="note">최근 40일 중 기록이 있는 근무일 기준이에요.</p>
+    </div>
+    <div class="card" style="margin-top:20px">
+      <h2>최근 14 근무일</h2>
+      <div class="bars" id="recent"></div>
+    </div>
+    <div class="card" style="margin-top:20px">
+      <h2>백업</h2>
+      <p class="sub" style="margin-top:0">기록은 이 휴대폰에만 저장돼요. 기기를 바꾸거나 브라우저 데이터를 지우기 전에 백업 파일을 받아두세요.</p>
+      <div class="row"><button type="button" id="exp">백업 파일 받기</button><label class="chk" style="margin:0"><button type="button" id="impBtn">백업 불러오기</button></label><input id="imp" type="file" accept="application/json,.json" hidden></div>
+    </div>
+  </section>
+</div>
+</div>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mT">
+  <form class="card" id="sf">
+    <h2 id="mT">근무표 설정</h2>
+    <div><label for="sDate">기준 날짜</label><input id="sDate" type="date" required></div>
+    <div><label for="sIdx">그 날의 근무</label><select id="sIdx"></select></div>
+    <div class="row" style="flex-wrap:nowrap">
+      <div style="flex:1"><label for="sDay">보통 날 하루 마감</label><select id="sDay"></select></div>
+      <div style="flex:1"><label for="sNight">야간 근무일 마감</label><select id="sNight"></select></div>
+    </div>
+    <p class="note" style="margin:0">마감 시각 전까지 먹은 식사는 전날 근무일로 들어가요. 야간(C조) 근무일은 퇴근 후 식사와 수면까지 포함하도록 다음날 정오가 기본값이에요.</p>
+    <p class="note" style="margin:0">주기: A조 5일 → 휴무 2일 → B조 5일 → 휴무 1일 → C조 5일 → 휴무 2일 (20일)</p>
+    <div class="row"><button class="pri" type="submit">저장</button><button type="button" id="sClose">닫기</button></div>
+  </form>
+</div>
+<div class="toast" id="toast" role="status"><span id="tMsg"></span><button type="button" id="tUndo">되돌리기</button></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parse=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const addDays=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return ymd(d)};
+const diff=(a,b)=>Math.round((parse(b)-parse(a))/864e5);
+const WD='일월화수목금토';
+const fmtDay=s=>{const d=parse(s);return `${d.getMonth()+1}월 ${d.getDate()}일 (${WD[d.getDay()]})`};
+const hm=ts=>{const d=new Date(ts);return `${pad(d.getHours())}:${pad(d.getMinutes())}`};
+const num=v=>{const n=parseFloat(v);return isFinite(n)&&n>=0?Math.round(n*10)/10:0};
+
+const CYCLE=[];
+const pushN=(t,n)=>{for(let i=1;i<=n;i++)CYCLE.push({t,n:i,after:null})};
+pushN('A',5);CYCLE.push({t:'O',n:1,after:'A'},{t:'O',n:2,after:'A'});
+pushN('B',5);CYCLE.push({t:'O',n:1,after:'B'});
+pushN('C',5);CYCLE.push({t:'O',n:1,after:'C'},{t:'O',n:2,after:'C'});
+const SH={A:{name:'A조 주간',time:'07–15',c:'var(--a)',blk:[7,15]},B:{name:'B조 오후',time:'15–23',c:'var(--b)',blk:[15,23]},C:{name:'C조 야간',time:'23–07',c:'var(--c)',blk:[23,31]},O:{name:'휴무',time:'',c:'var(--o)',blk:null}};
+const cycName=x=>x.t==='O'?`휴무 ${x.n}일차 (${x.after}조 후)`:`${SH[x.t].name} ${x.n}일차`;
+
+let settings=null, meals=[], sel=null, editId=null, lastDel=null;
+
+
+const shiftOf=s=>{if(!settings)return null;const i=((settings.idx+diff(settings.date,s))%20+20)%20;return CYCLE[i]};
+const cut=s=>{const x=shiftOf(s);return x&&x.t==='C'?settings.night:(settings?settings.day:0)};
+const dStart=s=>parse(s).getTime()+cut(addDays(s,-1))*36e5;
+const dEnd=s=>parse(addDays(s,1)).getTime()+cut(s)*36e5;
+const assign=ts=>{const D=ymd(new Date(ts));return ts<dStart(D)?addDays(D,-1):D};
+const label=s=>{const x=shiftOf(s);return x?cycName(x):'근무표 미설정'};
+const color=s=>{const x=shiftOf(s);return x?SH[x.t].c:'var(--o)'};
+
+/* ---------- storage ---------- */
+const LS='shiftmeal_v1';
+const lsLoad=()=>{try{return JSON.parse(localStorage.getItem(LS))||{}}catch(e){return{}}};
+const lsSave=o=>{try{localStorage.setItem(LS,JSON.stringify(o))}catch(e){}};
+async function putMeal(m){
+  {const o=lsLoad();o.meals=o.meals||{};o.meals[m.id]=m;lsSave(o);meals=Object.values(o.meals);render()}
+}
+async function delMeal(id){
+  {const o=lsLoad();if(o.meals)delete o.meals[id];lsSave(o);meals=Object.values(o.meals||{});render()}
+}
+async function putSettings(s){
+  settings=s;
+  {const o=lsLoad();o.settings=s;lsSave(o)}
+  render();
+}
+
+/* ---------- render ---------- */
+function dayMeals(s){return meals.filter(m=>m.day===s).sort((a,b)=>a.ts-b.ts)}
+function sum(list){return list.reduce((t,m)=>({k:t.k+(+m.kcal||0),c:t.c+(+m.carb||0),p:t.p+(+m.protein||0),f:t.f+(+m.fat||0)}),{k:0,c:0,p:0,f:0})}
+
+function renderHero(){
+  const s=sel, x=shiftOf(s);
+  $('hero').style.setProperty('--sc',color(s));
+  $('dTitle').textContent=fmtDay(s);
+  const today=assign(Date.now());
+  $('dSub').innerHTML=`<span class="badge">${esc(x?SH[x.t].name:'미설정')}</span> ${esc(x?(x.t==='O'?cycName(x):x.n+'일차 · '+SH[x.t].time):'')}${s===today?' · 지금 근무일':''}`;
+  const st=dStart(s), en=dEnd(s), L=en-st, P=t=>((t-st)/L*100).toFixed(2);
+  let h='<div class="rail"></div>';
+  if(x&&SH[x.t].blk){const[b0,b1]=SH[x.t].blk;const base=parse(s).getTime();h+=`<div class="blk" style="--sc:${SH[x.t].c};left:${P(base+b0*36e5)}%;width:${(((b1-b0)*36e5)/L*100).toFixed(2)}%"></div><div class="bl" style="left:${P(base+b0*36e5)}%">근무 ${SH[x.t].time}</div>`}
+  const base0=parse(s).getTime();
+  for(let hr=Math.ceil((st-base0)/36e5/6)*6;base0+hr*36e5<en;hr+=6){const t=base0+hr*36e5;const p=+P(t);if(p<4||p>96)continue;const hh=((hr%24)+24)%24;h+=`<div class="tk" style="left:${p}%">${hr>=24?'+1 ':''}${pad(hh)}시</div>`}
+  const now=Date.now();if(now>st&&now<en)h+=`<div class="now" style="left:${P(now)}%" title="지금"></div>`;
+  const dm=dayMeals(s);
+  dm.forEach(m=>{h+=`<div class="dot" style="left:${Math.min(100,Math.max(0,P(m.ts)))}%" title="${esc(hm(m.ts)+' '+m.name)}"></div>`});
+  $('tl').innerHTML=h;
+  const t=sum(dm);
+  $('kcal').innerHTML=`${Math.round(t.k).toLocaleString()}<small>kcal</small>`;
+  const ek=t.c*4+t.p*4+t.f*9||1;
+  $('mac').innerHTML=[['탄',t.c,4],['단',t.p,4],['지',t.f,9]].map(([n,g,m])=>`<div><span>${n}</span><i style="width:${(g*m/ek*100).toFixed(1)}%"></i><span>${Math.round(g)}g</span></div>`).join('');
+}
+
+function renderList(){
+  const dm=dayMeals(sel);
+  $('list').innerHTML=dm.length?dm.map(m=>{
+    const nd=ymd(new Date(m.ts))!==m.day;
+    return `<li><div class="t">${hm(m.ts)}${nd?'<small>다음날</small>':''}</div><div class="n">${esc(m.name)}<small>탄 ${Math.round(m.carb||0)} · 단 ${Math.round(m.protein||0)} · 지 ${Math.round(m.fat||0)}g${m.manual?' · 직접 지정':''}</small></div><div class="k">${Math.round(m.kcal||0)}<button type="button" data-e="${esc(m.id)}">수정</button><button type="button" data-d="${esc(m.id)}">삭제</button></div></li>`}).join('')
+    :'<li class="empty">아직 기록이 없어요.</li>';
+}
+
+function renderStats(){
+  const today=assign(Date.now());
+  const days=[...new Set(meals.map(m=>m.day))];
+  const g={A:[],B:[],C:[],O:[]};
+  days.filter(d=>diff(d,today)>=0&&diff(d,today)<40).forEach(d=>{const x=shiftOf(d);if(x)g[x.t].push(sum(dayMeals(d)).k)});
+  const av=Object.entries(g).map(([t,a])=>[t,a.length?a.reduce((p,c)=>p+c,0)/a.length:0,a.length]);
+  const mx=Math.max(1,...av.map(a=>a[1]));
+  $('avg').innerHTML=settings?av.map(([t,v,n])=>`<div style="--sc:${SH[t].c}"><span class="badge">${SH[t].name.split(' ')[0]}</span><span>${n}일</span><i style="width:${(v/mx*100).toFixed(1)}%"></i><span>${n?Math.round(v).toLocaleString():'–'} kcal</span></div>`).join(''):'<p class="empty">근무표를 설정하면 보여요.</p>';
+  const rows=[];for(let i=0;i<14;i++)rows.push(addDays(today,-i));
+  const ks=rows.map(d=>sum(dayMeals(d)).k);const m2=Math.max(1,...ks);
+  $('recent').innerHTML=rows.map((d,i)=>{const x=shiftOf(d);const pd=parse(d);return `<div style="--sc:${color(d)}"><span>${pd.getMonth()+1}/${pd.getDate()} (${WD[pd.getDay()]})</span><span class="badge">${x?(x.t==='O'?'휴무':x.t+x.n):'–'}</span><i style="width:${(ks[i]/m2*100).toFixed(1)}%"></i><span>${ks[i]?Math.round(ks[i]).toLocaleString():'–'}</span></div>`}).join('');
+}
+
+function renderPreview(){
+  let d;
+  if($('fm').checked&&$('fd').value)d=$('fd').value;
+  else{const v=$('ft').value;if(!v){$('pv').textContent='';return}d=assign(new Date(v).getTime())}
+  $('pv').style.setProperty('--sc',color(d));
+  $('pv').textContent=`→ ${fmtDay(d)} · ${label(d)} 근무일로 기록돼요`;
+}
+
+function renderFoods(){
+  const map=new Map();[...meals].sort((a,b)=>a.ts-b.ts).forEach(m=>map.set(m.name,m));
+  $('foods').innerHTML=[...map.keys()].slice(-200).map(n=>`<option value="${esc(n)}"></option>`).join('');
+}
+
+function render(){
+  if(!sel)sel=assign(Date.now());
+  $('setupCard').hidden=!!settings;
+  renderHero();renderList();renderStats();renderFoods();renderPreview();
+  $('store').textContent='기록은 이 기기에만 저장돼요. 아래 백업을 가끔 받아두세요.';
+}
+
+/* ---------- form ---------- */
+const nowLocal=()=>{const d=new Date();return `${ymd(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`};
+function resetForm(){
+  editId=null;$('f').reset();$('ft').value=nowLocal();$('fd').hidden=true;
+  $('save').textContent='기록하기';$('cancel').hidden=true;$('formTitle').textContent='식사 기록';$('aiNote').textContent='';renderPreview();
+}
+$('fm').addEventListener('change',()=>{$('fd').hidden=!$('fm').checked;if($('fm').checked&&!$('fd').value)$('fd').value=sel;renderPreview()});
+['ft','fd'].forEach(i=>$(i).addEventListener('input',renderPreview));
+$('fn').addEventListener('change',()=>{
+  const m=[...meals].sort((a,b)=>b.ts-a.ts).find(x=>x.name===$('fn').value.trim());
+  if(m&&!$('fk').value){$('fk').value=m.kcal||'';$('fc').value=m.carb||'';$('fp').value=m.protein||'';$('ff').value=m.fat||'';$('aiNote').textContent='지난번 기록한 값을 불러왔어요.'}
+});
+$('f').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const name=$('fn').value.trim();if(!name)return;
+  const ts=new Date($('ft').value).getTime();if(!isFinite(ts))return;
+  const manual=$('fm').checked&&!!$('fd').value;
+  const m={id:editId||('m'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),name:name.slice(0,80),kcal:num($('fk').value),carb:num($('fc').value),protein:num($('fp').value),fat:num($('ff').value),ts,day:manual?$('fd').value:assign(ts),manual};
+  $('save').disabled=true;
+  try{await putMeal(m);sel=m.day;resetForm();render()}
+  catch(err){$('aiNote').textContent='저장하지 못했어요. 잠시 후 다시 시도해주세요.'}
+  $('save').disabled=false;
+});
+$('cancel').addEventListener('click',resetForm);
+$('list').addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.d){const m=meals.find(x=>x.id===b.dataset.d);if(!m)return;lastDel=m;try{await delMeal(m.id);toast(`'${m.name}' 삭제됨`)}catch(err){}}
+  if(b.dataset.e){const m=meals.find(x=>x.id===b.dataset.e);if(!m)return;editId=m.id;
+    $('fn').value=m.name;$('fk').value=m.kcal||'';$('fc').value=m.carb||'';$('fp').value=m.protein||'';$('ff').value=m.fat||'';
+    const d=new Date(m.ts);$('ft').value=`${ymd(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    $('fm').checked=!!m.manual;$('fd').hidden=!m.manual;$('fd').value=m.manual?m.day:'';
+    $('save').textContent='수정 저장';$('cancel').hidden=false;$('formTitle').textContent='식사 수정';renderPreview();$('fn').focus()}
+});
+let tT=null;
+function toast(msg){$('tMsg').textContent=msg;$('toast').classList.add('on');clearTimeout(tT);tT=setTimeout(()=>$('toast').classList.remove('on'),6000)}
+$('tUndo').addEventListener('click',async()=>{if(lastDel){const m=lastDel;lastDel=null;$('toast').classList.remove('on');try{await putMeal(m)}catch(e){}}});
+$('prev').addEventListener('click',()=>{sel=addDays(sel,-1);render()});
+$('next').addEventListener('click',()=>{sel=addDays(sel,1);render()});
+
+/* ---------- backup ---------- */
+$('exp').addEventListener('click',()=>{
+  const blob=new Blob([JSON.stringify({app:'shiftmeal',v:1,settings,meals},null,1)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='교대식단-백업-'+ymd(new Date())+'.json';
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+});
+$('impBtn').addEventListener('click',()=>$('imp').click());
+$('imp').addEventListener('change',async()=>{
+  const f=$('imp').files[0];if(!f)return;
+  try{
+    const o=JSON.parse(await f.text());if(!o||o.app!=='shiftmeal'||!Array.isArray(o.meals))throw 0;
+    const cur=lsLoad();cur.meals=cur.meals||{};
+    o.meals.forEach(m=>{if(m&&m.id&&m.name&&isFinite(m.ts)&&/^\d{4}-\d{2}-\d{2}$/.test(m.day))cur.meals[String(m.id)]={id:String(m.id),name:String(m.name).slice(0,80),kcal:num(m.kcal),carb:num(m.carb),protein:num(m.protein),fat:num(m.fat),ts:+m.ts,day:m.day,manual:!!m.manual}});
+    if(o.settings&&o.settings.date&&!settings)cur.settings=o.settings;
+    lsSave(cur);settings=cur.settings||settings;meals=Object.values(cur.meals);render();toast('백업을 불러왔어요');
+  }catch(e){toast('백업 파일을 읽지 못했어요')}
+  $('imp').value='';
+});
+
+/* ---------- settings ---------- */
+$('sIdx').innerHTML=CYCLE.map((x,i)=>`<option value="${i}">${esc(cycName(x))}</option>`).join('');
+const hrs=a=>a.map(h=>`<option value="${h}">${h===0?'자정 (00시)':(h<12?'새벽 ':'')+pad(h)+'시'}</option>`).join('');
+$('sDay').innerHTML=hrs([0,2,3,4,5,6]);$('sNight').innerHTML=hrs([7,9,10,12,14,16]);
+function openSet(){
+  const t=ymd(new Date());$('sDate').value=t;
+  $('sIdx').value=settings?String(((settings.idx+diff(settings.date,t))%20+20)%20):'0';
+  $('sDay').value=String(settings?settings.day:4);$('sNight').value=String(settings?settings.night:12);
+  $('modal').classList.add('on');$('sIdx').focus();
+}
+$('openSet').addEventListener('click',openSet);$('setupBtn').addEventListener('click',openSet);
+$('sClose').addEventListener('click',()=>$('modal').classList.remove('on'));
+$('modal').addEventListener('click',e=>{if(e.target===$('modal'))$('modal').classList.remove('on')});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('modal').classList.remove('on')});
+$('sf').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const s={date:$('sDate').value,idx:+$('sIdx').value,day:+$('sDay').value,night:+$('sNight').value};
+  $('modal').classList.remove('on');
+  try{await putSettings(s)}catch(err){}
+  sel=assign(Date.now());render();
+});
+
+/* ---------- boot ---------- */
+const local=lsLoad();settings=local.settings||null;meals=Object.values(local.meals||{});
+resetForm();render();
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
